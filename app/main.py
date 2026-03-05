@@ -1,30 +1,91 @@
 import uuid
+
 from app.encryption import encrypt_field, decrypt_field
 from app.repository import insert_pii_record, fetch_pii_record
 
-if __name__ == "__main__":
-    test_data = "123456789012"
-    user_id = uuid.uuid4()
 
-    # Encrypt
-    encrypted_value, encrypted_dek, key_id = encrypt_field(test_data)
+def run_demo():
 
-    # Store in DB
+    # -----------------------------
+    # Simulated tenants
+    # -----------------------------
+    tenant_alpha = "tenant_alpha"
+    tenant_beta = "tenant_beta"
+
+    # -----------------------------
+    # Simulated employee data
+    # -----------------------------
+    employee_id = uuid.uuid4()
+
+    field_name = "salary"
+    sensitive_value = "125000"
+
+    print("\n--- Encrypting Data ---")
+
+    encrypted_value, encrypted_dek, key_id = encrypt_field(
+        tenant_alpha,
+        field_name,
+        sensitive_value
+    )
+
+    print("Encryption successful")
+
+    # -----------------------------
+    # Store record
+    # -----------------------------
     record_id = insert_pii_record(
-        user_id,
-        "aadhaar",
+        tenant_alpha,
+        employee_id,
+        field_name,
         encrypted_value,
         encrypted_dek,
         key_id
     )
 
-    print("Stored record ID:", record_id)
+    print("Stored Record ID:", record_id)
 
-db_encrypted_value, db_encrypted_dek = fetch_pii_record(record_id)
+    # -----------------------------
+    # Fetch record from DB
+    # -----------------------------
+    record = fetch_pii_record(record_id)
 
-# Convert memoryview to bytes
-db_encrypted_value = bytes(db_encrypted_value)
-db_encrypted_dek = bytes(db_encrypted_dek)
+    print("\n--- Record Retrieved From DB ---")
+    print(record)
 
-decrypted_value = decrypt_field(db_encrypted_value, db_encrypted_dek)  
-print("Decrypted Value from DB:", decrypted_value)
+    # -----------------------------
+    # Correct Tenant Decryption
+    # -----------------------------
+    print("\n--- Correct Tenant Decryption ---")
+
+    decrypted_value = decrypt_field(
+        record["tenant_id"],
+        record["field_name"],
+        record["encrypted_value"],
+        record["encrypted_dek"]
+    )
+
+    print("Decrypted Value:", decrypted_value)
+
+    # -----------------------------
+    # Wrong Tenant Attempt
+    # -----------------------------
+    print("\n--- Wrong Tenant Decryption Attempt ---")
+
+    try:
+
+        decrypt_field(
+            tenant_beta,  # wrong tenant
+            record["field_name"],
+            record["encrypted_value"],
+            record["encrypted_dek"]
+        )
+
+    except Exception as e:
+
+        print("Decryption Failed (Expected)")
+        print("Reason:", str(e))
+
+
+if __name__ == "__main__":
+    run_demo()
+    
